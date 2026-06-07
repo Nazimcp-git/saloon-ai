@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Salon AI — Live Cloud Dashboard</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Firebase SDK (Compat mode) -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+
+    <style>
+        :root {
+            --bg-base: #060913;
+            --bg-surface: rgba(17, 24, 39, 0.7);
+            --bg-card: rgba(30, 41, 59, 0.45);
+            --border-glow: rgba(255, 255, 255, 0.07);
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            
+            /* Accents */
+            --cyan: #06b6d4;
+            --cyan-glow: rgba(6, 182, 212, 0.3);
+            --purple: #8b5cf6;
+            --purple-glow: rgba(139, 92, 246, 0.3);
+            --emerald: #10b981;
+            --emerald-glow: rgba(16, 185, 129, 0.3);
+            --amber: #f59e0b;
+            --amber-glow: rgba(245, 158, 11, 0.3);
+            --rose: #ef4444;
+            --rose-glow: rgba(239, 68, 68, 0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(6, 182, 212, 0.05) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(139, 92, 246, 0.05) 0%, transparent 40%);
+            background-attachment: fixed;
+        }
+
+        /* Container Layout */
+        .app-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        /* Header Styles */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2.5rem;
+            padding-bottom: 1.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand i {
+            font-size: 2rem;
+            background: linear-gradient(135deg, var(--cyan), var(--purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 10px var(--cyan-glow));
+        }
+
+        .brand h1 {
+            font-size: 1.75rem;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            background: linear-gradient(to right, #ffffff, #cbd5e1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand p {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        /* Input Controls */
+        .date-control {
+            display: flex;
+            align-items: center;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-glow);
+            border-radius: 10px;
+            padding: 6px 12px;
+            color: var(--text-primary);
+            font-size: 0.9rem;
+            backdrop-filter: blur(10px);
+        }
+
+        .date-control input {
+            background: transparent;
+            border: none;
+            color: var(--text-primary);
+            font-family: inherit;
+            margin-left: 8px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            padding: 8px 16px;
+            border-radius: 20px;
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--rose);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        .status-badge.connected {
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--emerald);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .status-badge .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: currentColor;
+            box-shadow: 0 0 8px currentColor;
+        }
+
+        /* Error Message Banner */
+        .config-warning {
+            background: rgba(245, 158, 11, 0.1);
+            color: var(--amber);
+            border: 1px solid rgba(245, 158, 11, 0.25);
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            margin-bottom: 2rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+
+        .config-warning i {
+            font-size: 1.25rem;
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2.5rem;
+        }
+
+        .stat-card {
+            background: var(--bg-surface);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-glow);
+            border-radius: 16px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: var(--accent-color, var(--cyan));
+            border-radius: 4px 0 0 4px;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(255, 255, 255, 0.12);
+            box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.5);
+        }
+
+        .stat-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            font-weight: 500;
+            margin-bottom: 1rem;
+        }
+
+        .stat-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.03);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--accent-color, var(--cyan));
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .stat-value {
+            font-size: 2.25rem;
+            font-weight: 800;
+            letter-spacing: -1px;
+            color: #ffffff;
+            margin-bottom: 0.25rem;
+            transition: transform 0.2s ease;
+        }
+
+        /* Visual update pulse */
+        @keyframes pulse-highlight {
+            0% { transform: scale(1); filter: brightness(1); }
+            50% { transform: scale(1.08); filter: brightness(1.3); }
+            100% { transform: scale(1); filter: brightness(1); }
+        }
+
+        .value-updated {
+            animation: pulse-highlight 0.5s ease-out;
+        }
+
+        .stat-footer {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* Dashboard Grid Layout (Chart + Table) */
+        .dashboard-body {
+            display: grid;
+            grid-template-columns: 1.6fr 1.2fr;
+            gap: 2rem;
+        }
+
+        @media (max-width: 1024px) {
+            .dashboard-body {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card-container {
+            background: var(--bg-surface);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-glow);
+            border-radius: 20px;
+            padding: 1.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .card-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: -0.2px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #ffffff;
+        }
+
+        .card-title i {
+            color: var(--cyan);
+        }
+
+        /* Chart Styles */
+        .chart-wrapper {
+            position: relative;
+            width: 100%;
+            height: 320px;
+        }
+
+        /* Table Styles */
+        .table-wrapper {
+            max-height: 320px;
+            overflow-y: auto;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            background: rgba(10, 15, 30, 0.3);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.875rem;
+            text-align: left;
+        }
+
+        th {
+            background: rgba(30, 41, 59, 0.6);
+            color: var(--text-secondary);
+            font-weight: 600;
+            padding: 12px 16px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        td {
+            padding: 12px 16px;
+            color: var(--text-primary);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        /* Scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.01);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* Loader */
+        .loader-wrapper {
+            position: absolute;
+            inset: 0;
+            background: rgba(6, 9, 19, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 16px;
+            z-index: 100;
+            border-radius: 20px;
+            transition: opacity 0.4s ease;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(6, 182, 212, 0.1);
+            border-top-color: var(--cyan);
+            border-radius: 50%;
+            animation: spin 1s infinite linear;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- Main Header -->
+        <header>
+            <div class="brand">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <div>
+                    <h1>Salon AI</h1>
+                    <p>Live Cloud Dashboard</p>
+                </div>
+            </div>
+            
+            <div class="controls">
+                <div class="date-control">
+                    <i class="fa-regular fa-calendar"></i>
+                    <input type="date" id="dashboard-date">
+                </div>
+
+                <div id="conn-status" class="status-badge">
+                    <span class="dot"></span>
+                    <span class="text">Disconnected</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Configuration Warning -->
+        <div id="warning-banner" class="config-warning hidden">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <div>
+                <strong>Firebase Setup Required:</strong> To view live data, you must configure the Firebase Realtime Database API credentials in the <code>firebaseConfig</code> block inside this HTML file.
+            </div>
+        </div>
+
+        <!-- Stats Panel -->
+        <div class="stats-grid">
+            <!-- Card 1: Total Customers -->
+            <div class="stat-card" style="--accent-color: var(--cyan);">
+                <div class="stat-header">
+                    <span>Total Customers</span>
+                    <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
+                </div>
+                <div>
+                    <div id="val-total" class="stat-value">0</div>
+                    <div class="stat-footer"><i class="fa-solid fa-chart-line"></i> Cumulative today</div>
+                </div>
+            </div>
+
+            <!-- Card 2: Occupancy -->
+            <div class="stat-card" style="--accent-color: var(--purple);">
+                <div class="stat-header">
+                    <span>Currently In-Store</span>
+                    <div class="stat-icon"><i class="fa-solid fa-door-open"></i></div>
+                </div>
+                <div>
+                    <div id="val-inside" class="stat-value">0</div>
+                    <div class="stat-footer"><i class="fa-solid fa-circle-nodes"></i> Live occupancy</div>
+                </div>
+            </div>
+
+            <!-- Card 3: Entries -->
+            <div class="stat-card" style="--accent-color: var(--emerald);">
+                <div class="stat-header">
+                    <span>Entries</span>
+                    <div class="stat-icon"><i class="fa-solid fa-arrow-right-to-bracket"></i></div>
+                </div>
+                <div>
+                    <div id="val-entries" class="stat-value">0</div>
+                    <div class="stat-footer"><i class="fa-solid fa-shoe-prints"></i> Door crossing enters</div>
+                </div>
+            </div>
+
+            <!-- Card 4: Exits -->
+            <div class="stat-card" style="--accent-color: var(--rose);">
+                <div class="stat-header">
+                    <span>Exits</span>
+                    <div class="stat-icon"><i class="fa-solid fa-arrow-right-from-bracket"></i></div>
+                </div>
+                <div>
+                    <div id="val-exits" class="stat-value">0</div>
+                    <div class="stat-footer"><i class="fa-solid fa-shoe-prints"></i> Door crossing exits</div>
+                </div>
+            </div>
+
+            <!-- Card 5: Chair Detections -->
+            <div class="stat-card" style="--accent-color: var(--amber);">
+                <div class="stat-header">
+                    <span>Chair Customers</span>
+                    <div class="stat-icon"><i class="fa-solid fa-chair"></i></div>
+                </div>
+                <div>
+                    <div id="val-chairs" class="stat-value">0</div>
+                    <div class="stat-footer"><i class="fa-solid fa-stopwatch"></i> Dwell-time triggered</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Dashboard Body -->
+        <div class="dashboard-body">
+            <!-- Left Panel: Traffic Chart -->
+            <div class="card-container" style="position: relative;">
+                <div id="chart-loader" class="loader-wrapper">
+                    <div class="spinner"></div>
+                    <p style="font-size: 0.9rem; color: var(--text-secondary);">Loading cloud telemetry...</p>
+                </div>
+                <div class="card-title">
+                    <i class="fa-solid fa-chart-column"></i> Hourly Traffic Distribution
+                </div>
+                <div class="chart-wrapper">
+                    <canvas id="trafficChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Right Panel: Activity Feed -->
+            <div class="card-container">
+                <div class="card-title">
+                    <i class="fa-solid fa-history"></i> Live Activity Log (Today)
+                </div>
+                <div class="table-wrapper">
+                    <table id="logs-table">
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Entries</th>
+                                <th>Exits</th>
+                                <th>Inside</th>
+                                <th>Chairs</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 3rem;">
+                                    No records available for the selected date.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script Block -->
+    <script>
+        // =========================================================================
+        // FIREBASE CONFIGURATION
+        // =========================================================================
+        // Replace this placeholder object with your actual Firebase project settings
+        // from your Firebase Console (Project Settings -> General -> Web Apps).
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+            databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT_ID.appspot.com",
+            messagingSenderId: "YOUR_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
+        // =========================================================================
+
+        // Initialize elements
+        const dateInput = document.getElementById("dashboard-date");
+        const statusBadge = document.getElementById("conn-status");
+        const warningBanner = document.getElementById("warning-banner");
+        const chartLoader = document.getElementById("chart-loader");
+
+        // Helper: format YYYY-MM-DD
+        const getTodayString = () => {
+            const d = new Date();
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        };
+
+        // Default to today's date
+        dateInput.value = getTodayString();
+        dateInput.max = getTodayString();
+
+        // Check if config is placeholder
+        const isConfigured = firebaseConfig.apiKey !== "YOUR_API_KEY" && firebaseConfig.projectId !== "YOUR_PROJECT_ID";
+
+        let db = null;
+        let unsubscribeDaily = null;
+        let unsubscribeLogs = null;
+        let chart = null;
+
+        // Initialize Chart.js
+        const initChart = () => {
+            const ctx = document.getElementById('trafficChart').getContext('2d');
+            
+            // Build 24h labels
+            const labels = Array.from({length: 24}, (_, i) => {
+                const ampm = i >= 12 ? 'PM' : 'AM';
+                const hour = i % 12 || 12;
+                return `${hour} ${ampm}`;
+            });
+
+            chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Entries (Max)',
+                            data: Array(24).fill(0),
+                            backgroundColor: 'rgba(6, 182, 212, 0.45)',
+                            borderColor: '#06b6d4',
+                            borderWidth: 1.5,
+                            borderRadius: 4
+                        },
+                        {
+                            label: 'Exits (Max)',
+                            data: Array(24).fill(0),
+                            backgroundColor: 'rgba(239, 68, 68, 0.35)',
+                            borderColor: '#ef4444',
+                            borderWidth: 1.5,
+                            borderRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(255, 255, 255, 0.04)' },
+                            ticks: { color: '#94a3b8', font: { family: 'Outfit', size: 10 } }
+                        },
+                        y: {
+                            grid: { color: 'rgba(255, 255, 255, 0.04)' },
+                            ticks: { color: '#94a3b8', font: { family: 'Outfit' }, stepSize: 1 },
+                            beginAtZero: true
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            labels: { color: '#f1f5f9', font: { family: 'Outfit', weight: '500' } }
+                        }
+                    }
+                }
+            });
+        };
+
+        // Update Stat Cards with visual micro-animation
+        const updateCard = (elementId, value) => {
+            const el = document.getElementById(elementId);
+            if (!el) return;
+            const currentVal = el.innerText;
+            if (currentVal !== String(value)) {
+                el.innerText = value;
+                el.classList.remove("value-updated");
+                void el.offsetWidth; // Trigger reflow for animation reset
+                el.classList.add("value-updated");
+            }
+        };
+
+        // Format ISO String to HH:MM:SS
+        const formatTime = (isoString) => {
+            try {
+                const date = new Date(isoString);
+                return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            } catch(e) {
+                return isoString;
+            }
+        };
+
+        // Render Table
+        const renderTable = (records) => {
+            const tbody = document.querySelector("#logs-table tbody");
+            if (!records || records.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 3rem;">
+                            No counts recorded on this date.
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            tbody.innerHTML = records.map(rec => `
+                <tr>
+                    <td><strong>${formatTime(rec.timestamp)}</strong></td>
+                    <td style="color: var(--emerald); font-weight: 500;">+${rec.entries || 0}</td>
+                    <td style="color: var(--rose); font-weight: 500;">-${rec.exits || 0}</td>
+                    <td>${rec.in_store || 0}</td>
+                    <td style="color: var(--amber);">${rec.chair_count || 0}</td>
+                </tr>
+            `).join("");
+        };
+
+        // Update Dashboard Telemetry Data
+        const updateTelemetry = (selectedDate) => {
+            // Unsubscribe existing listeners
+            if (unsubscribeDaily) unsubscribeDaily();
+            if (unsubscribeLogs) unsubscribeLogs();
+
+            if (!db) return;
+
+            chartLoader.classList.remove("hidden");
+
+            // 1. Subscribe to the Daily Summary document in RTDB
+            const dailyRef = db.ref("salon_daily/" + selectedDate);
+            dailyRef.on("value", (snapshot) => {
+                chartLoader.classList.add("hidden");
+                const data = snapshot.val();
+                if (data) {
+                    updateCard("val-total", data.total_customers || 0);
+                    updateCard("val-inside", data.in_store || 0);
+                    updateCard("val-entries", data.entries || 0);
+                    updateCard("val-exits", data.exits || 0);
+                    updateCard("val-chairs", data.chair_count || 0);
+
+                    // Update chart arrays
+                    const entriesArray = data.hourly_entries || Array(24).fill(0);
+                    const exitsArray = data.hourly_exits || Array(24).fill(0);
+
+                    chart.data.datasets[0].data = entriesArray;
+                    chart.data.datasets[1].data = exitsArray;
+                    chart.update();
+                } else {
+                    // Reset all counts
+                    updateCard("val-total", 0);
+                    updateCard("val-inside", 0);
+                    updateCard("val-entries", 0);
+                    updateCard("val-exits", 0);
+                    updateCard("val-chairs", 0);
+                    
+                    chart.data.datasets[0].data = Array(24).fill(0);
+                    chart.data.datasets[1].data = Array(24).fill(0);
+                    chart.update();
+                }
+            }, (error) => {
+                console.error("Daily summary read error:", error);
+                chartLoader.classList.add("hidden");
+            });
+            unsubscribeDaily = () => dailyRef.off();
+
+            // 2. Subscribe/Query details for the log table in RTDB
+            const logsRef = db.ref("salon_counts");
+            const logsQuery = logsRef.orderByChild("date").equalTo(selectedDate);
+            logsQuery.on("value", (snapshot) => {
+                const records = [];
+                snapshot.forEach(child => {
+                    records.push(child.val());
+                });
+                
+                // Sort descending by timestamp (newest first)
+                records.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+                renderTable(records);
+            }, (error) => {
+                console.error("Log telemetry error:", error);
+            });
+            unsubscribeLogs = () => logsQuery.off();
+        };
+
+        // Bootstrapping
+        const bootstrap = () => {
+            initChart();
+
+            if (!isConfigured) {
+                warningBanner.classList.remove("hidden");
+                chartLoader.classList.add("hidden");
+                statusBadge.classList.remove("connected");
+                statusBadge.querySelector(".text").innerText = "Not Configured";
+                return;
+            }
+
+            try {
+                // Initialize Firebase App
+                firebase.initializeApp(firebaseConfig);
+                db = firebase.database();
+
+                // Realtime Database connection listener
+                db.ref(".info/connected").on("value", (snap) => {
+                    if (snap.val() === true) {
+                        statusBadge.classList.add("connected");
+                        statusBadge.querySelector(".text").innerText = "Cloud Connected";
+                    } else {
+                        statusBadge.classList.remove("connected");
+                        statusBadge.querySelector(".text").innerText = "Disconnected";
+                    }
+                });
+
+                // Load telemetry for default date
+                updateTelemetry(dateInput.value);
+
+                // Date control change listener
+                dateInput.addEventListener("change", (e) => {
+                    updateTelemetry(e.target.value);
+                });
+
+            } catch (err) {
+                console.error("Firebase startup error:", err);
+                statusBadge.classList.remove("connected");
+                statusBadge.querySelector(".text").innerText = "Startup Error";
+                chartLoader.classList.add("hidden");
+            }
+        };
+
+        window.onload = bootstrap;
+    </script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+[
+    {
+        "id": 1,
+        "name": "Line",
+        "orientation": "vertical",
+        "direction": "both",
+        "color": "#f59e0b",
+        "movement_threshold": 20,
+        "enabled": true,
+        "x_position": 0.6858895705521473
+    }
+]
